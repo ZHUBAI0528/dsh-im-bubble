@@ -1,0 +1,39 @@
+{
+  "name": "dsh-im-bubble",
+  "version": "0.1.0",
+  "private": true,
+  "description": "在 @xmanrui/dsh-im 之上做的子插件：把回复拆成多条气泡逐条发出去，像真人连发。不修改 dsh-im 本体。",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": "*"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "dsh-im",
+    "im",
+    "bubble"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ZHUBAI0528/dsh-im-bubble.git"
+  },
+  "homepage": "https://github.com/ZHUBAI0528/dsh-im-bubble#readme",
+  "bugs": {
+    "url": "https://github.com/ZHUBAI0528/dsh-im-bubble/issues"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

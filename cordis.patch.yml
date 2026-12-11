@@ -1,0 +1,41 @@
+# dsh-im-bubble bundle patch：在 @xmanrui/dsh-im 之上挂一个子插件
+# 只注册两个工具（im_bubble / im_bubbles）+ 一条 systemPrompt 说明，不改 dsh-im 本体。
+# 注意：群消息"谁能起 turn"由 dsh-im 侧读同一个范围文件决定（见 patch-dsh-im-group-scope.ps1）。
+# name 必须是真实包名（cordis 按 name 解析包）。
+- insert:
+    - id: dsh-im-bubble
+      name: dsh-im-bubble
+      config:
+        # 机器人 id；留空 = 自动挑第一个 QQ 机器人
+        botId: ''
+        # true = 气泡发给"当前会话所在的群/私聊"（跟随 session，找不到就不发）
+        # false = 退回旧行为：固定发到下面这个 targetId
+        followSession: true
+        # followSession:false 时使用；留空 = 该机器人下第一个已保存的投递目标
+        targetId: ''
+        # 两条气泡之间的基础间隔（毫秒），实际会加 0~500ms 抖动
+        intervalMs: 1500
+        # plain | markdown
+        format: plain
+        # 群聊单轮气泡上限：超了不丢内容——前 cap-1 条照发，余下合并进最后一条
+        groupMaxBubbles: 5
+        # 私聊单轮气泡上限
+        privateMaxBubbles: 8
+        # 气泡发完后正文的收尾方式（只影响给模型的提示，不强制）
+        # 内容只有一段时直接正文回复、不调气泡；多条气泡时正文承接最后一段，不复述。
+        # confirm = 一句 ≤12 字的自然确认（默认，推荐）
+        # brief   = 更短的 ≤6 字确认
+        # 旧键 finalTextPolicy 及其 empty 值已废弃：字面「正文留空」会让模型写出（正文留空）占位符，
+        # 那是 2026-11-16 事故的源头；旧值 short 会被当成 brief 兼容。
+        finalTextMode: confirm
+        # 群消息范围默认档（群里没人配置时用），对应 QQ 群机器人设置里的三档：
+        #   all            = 全部消息（不 @ 也读取，也逐条回复）
+        #   mention-recent = 仅 @ 时回复，并把最近 recentCount 条群消息喂给模型
+        #   mention-only   = 仅 @ 时回复，不喂历史
+        groupScopeDefault: mention-recent
+        # 注入给模型的"最近群消息"条数（仅 all / mention-recent 档生效）
+        recentCount: 10
+        # 单群覆盖：键是群 openid，值 all | mention-recent | mention-only
+        # 写在 overrides 里，会被镜像到 qq-group-scope.json 供 dsh-im 读取
+        groupScopes: {}
+          # 2D2B38A8247056A2082A194B8ED3D8FF: all
