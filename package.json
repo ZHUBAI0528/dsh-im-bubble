@@ -34,5 +34,12 @@
   },
   "engines": {
     "node": ">=22.13.0"
-  }
+  },
+  "files": [
+    "index.js",
+    "bubhelper.js",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ]
 }
