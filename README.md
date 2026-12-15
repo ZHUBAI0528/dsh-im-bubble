@@ -10,8 +10,8 @@
 | 单条推送、内容不重复 | 同一轮对话里同样的内容只发一次（内容指纹去重）；重复调用会被跳过。终稿复述由注入给模型的提示压住（`finalTextPolicy`） |
 | 思考过程不推送 | 气泡只发 `text` 参数；dsh-im 的 QQ 通道本身是 `finalAnswerOnly`，reasoning / 工具进度不会进消息 |
 | 群聊私聊皆适用 | **路由跟随当前会话**：从 `sessionId` 反查 dsh-im 的会话键（`group:<openid>` / `c2c:<openid>`），用 draft 目标直发当前群/当前私聊；找不到绑定就不发 |
-| 按 QQ 群机器人设置读取 | 三档镜像（`all` / `mention-recent` / `mention-only`）：插件按归档推断本群档位并写进共享文件，dsh-im 补丁读同一文件决定"谁能起 turn"；`all` 与 `mention-recent` 还会把最近 N 条注入给模型 |
-| 连发合并 | 配套补丁 `patch-dsh-im-coalesce.ps1`：同一个人 2.5 秒内连发多条，合成一条交给模型 |
+| 按 QQ 群机器人设置读取 | 平台侧 QQ 权限已经过滤过消息，本侧固定按 `all` 放行（见下文「群消息范围」）；收到的群消息都会起 turn，并把最近 N 条归档消息注入给模型 |
+| 连发合并 | 配套补丁 `patches/patch-dsh-im-qq-coalesce.ps1`：同一个人 2.5 秒内连发的纯文本合成一条（`\n` 连接、同文案去重）交给模型 |
 
 ## 工具
 
@@ -37,7 +37,7 @@
 | `privateMaxBubbles` | `8` | 私聊单轮上限 |
 | `finalTextMode` | `confirm` | `confirm` = 一句 ≤12 字自然确认；`brief` = ≤6 字。**旧键 `finalTextPolicy` 及 `empty` 值已废弃**（字面「正文留空」会诱发占位符事故），传 `short` 会按 `brief` 兼容 |
 | `groupScopeDefault` | `mention-recent` | 群里没单独配置时的默认档 |
-| `recentCount` | `10` | 注入给模型的"最近群消息"条数 |
+| `recentCount` | `30` | 注入给模型的"最近群消息"条数（1..30，取自群归档） |
 | `groupScopes` | 空 | 单群覆盖：`<groupOpenId>: all` / `mention-recent` / `mention-only` |
 
 ## 群消息范围三档（对齐 QQ 群机器人设置）
@@ -48,6 +48,11 @@
 | `mention-recent` | 读取 @ 时最近的消息 | 只有 @ 起 turn；模型能看到最近 N 条 |
 | `mention-only` | 仅 @ 时回复 | 只有 @ 起 turn；不给历史，模型只知道当前这条 |
 
+**2026-12-15 定论：本侧不再分档，固定 `all`。**
+QQ 群机器人的权限设置一改，推送到本机的就已经是过滤后的结果：设成「仅获取@机器人的消息」时，非 @ 消息连归档都不会进（实测：归档条数只 +1，即那条 @ 消息）。因此本侧再按三档拦一次，只会把本来能收的消息也拦掉。
+- `qq-group-scope.json`：`default` 与 `effective` 均为 `all`，`overrides` 清空
+- `cordis.patch.yml`：`groupScopeDefault: all`
+
 **QQ 没有开放 API 暴露这个设置**，只能镜像：`~/.dsh/integrations/dsh-im/qq-group-scope.json`
 `{ default, effective: {群openid: 档}, detected: {...}, overrides: {...} }`
 dsh-im 只读 `effective`（缺省回落 `default`）。插件负责写 `detected`（按归档推断）与 `effective`；`overrides` 是 yml 里 `groupScopes` 的镜像。
@@ -56,11 +61,12 @@ dsh-im 只读 `effective`（缺省回落 `default`）。插件负责写 `detecte
 
 ## 配套补丁（改的是 dsh-im 的 lib/index.js）
 
+`package.json` 的 `postinstall` 会在安装后自动跑**闸门补丁**（`patches/auto-apply.cjs`，幂等、失败不阻断安装；`DSH_IM_BUBBLE_SKIP_PATCH=1` 可跳过）。连发合并补丁仍是手动一次性执行。
+
 | 脚本 | 作用 | 幂等 |
 | --- | --- | --- |
-| `patch-dsh-im-group-scope.ps1`（+ `-v2`） | `Lg` 按 `qq-group-scope.json` 决定谁能起 turn；v2 修字段名回退（`groupOpenid` / `groupOpenId` / `group_openid`） | 是（见 `__qqScopeData`） |
-| `patch-dsh-im-bubble-split.ps1`（+ `-v2`） | 终稿按句末拆条；v2 加占位符过滤（纯「正文留空」类文本整条不发） | 是（见 `__bubParts`） |
-| `patch-dsh-im-coalesce.ps1` / `-v2` | 同一发送者 2.5 秒内的连发合并成一条 | 是（见 `__cobFlush`） |
+| `patches/patch-dsh-im-group-scope.ps1` | 闸门 `pl`（旧版 `Lg`）按 `qq-group-scope.json` 决定谁能起 turn；锚点自适应两代命名 | 是（见 `__qqScopeData`） |
+| `patches/patch-dsh-im-qq-coalesce.ps1` | QQ 桥连发合并：窗口内同发送者纯文本缓冲成一条（`__qqCob` 标记） | 是（见 `__qqCob`） |
 
 两个脚本都自动备份（`lib/index.js.bak-scope` / `.bak-coalesce`），并用 `node --check` 自检，失败自动回滚。**dsh-im 升级后需要重跑。**
 
@@ -74,7 +80,9 @@ dsh-im 只读 `effective`（缺省回落 `default`）。插件负责写 `detecte
 ## 安装 / 更新
 
 ```powershell
-dsh plugin --profile desktop add 'file:D:/DSH工作区/大肥鱼/plugins/dsh-im-bubble'
+dsh plugin --profile desktop add 'file:<插件源码目录>'
+# 装完会作为 postinstall 自动应用闸门补丁；需要连发合并时再手动跑一次：
+npm --prefix '%USERPROFILE%\.dsh\profiles\desktop' run patch:coalesce
 ```
 
 profile 里装的是**文件副本**，改完源码要重新 add（或直接覆盖 `%USERPROFILE%\.dsh\profiles\desktop\node_modules\dsh-im-bubble\` 下的 `index.js` / `cordis.patch.yml`），然后**重启 DSH** 生效。
@@ -86,9 +94,8 @@ profile 里装的是**文件副本**，改完源码要重新 add（或直接覆�
 - 群聊前端限制：单轮气泡上限默认 5（`groupMaxBubbles`）；超出的部分合并进最后一条发送，不丢内容。
 - 无历史、无重试：任何一条失败就停下并报告。
 - `node:sqlite` 不可用时群范围退化为默认档，最近消息不注入，不影响发送。
-- 连发合并靠内存缓冲：DSH 进程重启时，未到窗口的消息会丢（最多 3 秒的量）。窗口参数：QQ 侧 `DSH_IM_COALESCE_MS`（回退旧名 `DSH_QQ_COALESCE_MS`），微信侧 `DSH_IM_COALESCE_WECHAT_MS`，默认均 3000。
+- 连发合并靠内存缓冲：DSH 进程重启时，未到窗口的消息会丢（最多 3 秒的量）。窗口参数：QQ 侧 `DSH_QQ_COALESCE_MS`（0..3000，默认 2500）。
 - **客户端与 IM 是两条独立通道**：DSH 客户端只显示终稿正文（如「发好了」），气泡由 `im.send` 直接投递到 IM，不写入会话记录。想知道气泡到底发了什么，去 IM 端看，或展开工具调用参数。
-- **连发合并：QQ 与微信已生效，其余渠道没有**。
- - QQ（`patch-dsh-im-coalesce-v3.ps1`，挂在 QQ 桥入站 `#_`）：条件为 `kind` 是 `c2c`/`group`、纯文本无附件、非 `/` `!` 开头、非机器人；键为「群 openid + 发送者」；静默 3 秒、单批上限 10 条、累计 4000 字；达上限时**立即 flush 保序**（不再单发打断），同文案去重、空行连接。
- - 微信（`patch-dsh-im-coalesce-weixin.ps1`，挂在微信入站 `#b`）：条件为纯文本、非命令、非批量提交；键为「会话键 + 发送者」；参数同上。整段包在 try/catch 里，任何异常直接回落到原逻辑，最坏只是不合并，不会吞消息。
- - 飞书/钉钉/企微/Telegram/Discord/Slack/WhatsApp/iMessage/Email 仍逐条独立处理。
+- **连发合并：QQ 靠 `patches/patch-dsh-im-qq-coalesce.ps1`；Telegram/Slack/Matrix/WhatsApp/iMessage/Email/Discord 走上游原生 `coalesceWindowMs`；其余渠道没有**。
+ - QQ（随包的 `patches/patch-dsh-im-qq-coalesce.ps1`，挂在 QQ 桥入站 `#D(t)`，手动执行一次）：条件为 `kind` 是 `c2c`/`group`、纯文本无附件、非 `/` `!` 开头、非机器人；键为「群 openid / 私聊发送者 + 发送者」；窗口 `DSH_QQ_COALESCE_MS` 默认 2.5 秒（0..3000，0 为关闭）、单批上限 10 条、累计 4000 字；达上限时**立即 flush 保序**（不再单发打断），同文案去重、`\n` 连接。
+ - 飞书/钉钉/企微/Telegram/Discord/Slack/WhatsApp/iMessage/Email 仍逐条独立处理（Telegram/Slack/Matrix/WhatsApp/iMessage/Email/Discord 走上游原生 `coalesceWindowMs`；其余渠道没有）。

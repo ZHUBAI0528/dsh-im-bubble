@@ -1,6 +1,6 @@
 # dsh-im-bubble bundle patch：在 @xmanrui/dsh-im 之上挂一个子插件
 # 只注册两个工具（im_bubble / im_bubbles）+ 一条 systemPrompt 说明，不改 dsh-im 本体。
-# 注意：群消息"谁能起 turn"由 dsh-im 侧读同一个范围文件决定（见 patch-dsh-im-group-scope.ps1）。
+# 注意：群消息"谁能起 turn"由 dsh-im 侧读同一个范围文件决定（见 patches/patch-dsh-im-group-scope.ps1）。
 # name 必须是真实包名（cordis 按 name 解析包）。
 - insert:
     - id: dsh-im-bubble
@@ -28,13 +28,18 @@
         # 旧键 finalTextPolicy 及其 empty 值已废弃：字面「正文留空」会让模型写出（正文留空）占位符，
         # 那是 2026-11-16 事故的源头；旧值 short 会被当成 brief 兼容。
         finalTextMode: confirm
-        # 群消息范围默认档（群里没人配置时用），对应 QQ 群机器人设置里的三档：
-        #   all            = 全部消息（不 @ 也读取，也逐条回复）
-        #   mention-recent = 仅 @ 时回复，并把最近 recentCount 条群消息喂给模型
-        #   mention-only   = 仅 @ 时回复，不喂历史
-        groupScopeDefault: mention-recent
+        # 群消息范围默认档。2026-12-15 起本侧固定 all，不再做二次分档：
+        #   QQ 平台侧的「机器人可获取的群聊消息范围」已经按档位过滤，
+        #   推送到本机的就是过滤后的结果，再拦一次只会把能收的消息也拦掉。
+        #   all = 凡是收到的群消息都放行（不 @ 也起 turn、也逐条回复）。
+        groupScopeDefault: all
         # 注入给模型的"最近群消息"条数（仅 all / mention-recent 档生效）
-        recentCount: 10
+        # 取值 1..30（代码内 clamp 到该区间，超过 30 按 30 算）。
+        # 数据来自 dsh-im 群归档（integrations/dsh-im/group-history.sqlite），
+        # 不是从会话上文取；按 sent_at 倒序取最新 N 条后正序注入。
+        # 归档条数不足 N 时按实际条数注入；超过 N 时窗口随新消息前滑（丢掉最旧的一条）。
+        # 改这个值需要重启 DSH（插件配置只在启动时加载）。
+        recentCount: 30
         # 单群覆盖：键是群 openid，值 all | mention-recent | mention-only
         # 写在 overrides 里，会被镜像到 qq-group-scope.json 供 dsh-im 读取
         groupScopes: {}

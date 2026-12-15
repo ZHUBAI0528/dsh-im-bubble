@@ -1,6 +1,6 @@
 {
   "name": "dsh-im-bubble",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "在 @xmanrui/dsh-im 之上做的子插件：把回复拆成多条气泡逐条发出去，像真人连发。不修改 dsh-im 本体。",
   "type": "module",
   "main": "index.js",
@@ -39,7 +39,17 @@
     "index.js",
     "bubhelper.js",
     "cordis.patch.yml",
+    "patches",
     "README.md",
     "LICENSE"
-  ]
+  ],
+  "scripts": {
+    "postinstall": "node patches/auto-apply.cjs",
+    "patch:scope": "powershell -NoProfile -ExecutionPolicy Bypass -File patches/patch-dsh-im-group-scope.ps1",
+    "patch:scope:dry": "powershell -NoProfile -ExecutionPolicy Bypass -File patches/patch-dsh-im-group-scope.ps1 -DryRun",
+    "patch:coalesce": "powershell -NoProfile -ExecutionPolicy Bypass -File patches/patch-dsh-im-qq-coalesce.ps1",
+    "patch:coalesce:dry": "powershell -NoProfile -ExecutionPolicy Bypass -File patches/patch-dsh-im-qq-coalesce.ps1 -DryRun",
+    "patch:all": "powershell -NoProfile -ExecutionPolicy Bypass -File patches/patch-dsh-im-group-scope.ps1 && powershell -NoProfile -ExecutionPolicy Bypass -File patches/patch-dsh-im-qq-coalesce.ps1",
+    "patch:all:dry": "powershell -NoProfile -ExecutionPolicy Bypass -File patches/patch-dsh-im-group-scope.ps1 -DryRun && powershell -NoProfile -ExecutionPolicy Bypass -File patches/patch-dsh-im-qq-coalesce.ps1 -DryRun"
+  }
 }
