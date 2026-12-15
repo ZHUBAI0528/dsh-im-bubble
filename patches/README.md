@@ -8,7 +8,7 @@
 - `2` = 只打闸门补丁
 - `3` = 跳过，稍后手动执行（60 秒没选，按 3 处理）
 
-非交互环境（没有 TTY，例如 CI 或管道安装）**按默认只打闸门补丁**（group-scope），连发合并补丁不会自动打；想让两个都打就设 `DSH_IM_BUBBLE_APPLY_PATCHES=1`。开关：
+非交互环境（没有 TTY，例如 CI 或管道安装）**默认跳过全部补丁，不改动 dsh-im**；两项补丁都需用户明确选择后才执行：交互安装时选 `1`/`2`，或设 `DSH_IM_BUBBLE_APPLY_PATCHES=1` 让两个都打，也可装完按上面命令手动执行。开关：
 
 - `DSH_IM_BUBBLE_APPLY_PATCHES=1` 直接打、`=0` 直接跳过
 - `DSH_IM_BUBBLE_SKIP_PATCH=1` 连提示都不出现

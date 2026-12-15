@@ -61,7 +61,7 @@ dsh-im 只读 `effective`（缺省回落 `default`）。插件负责写 `detecte
 
 ## 配套补丁（改的是 dsh-im 的 lib/index.js）
 
-`package.json` 的 `postinstall` 会在安装后自动跑**闸门补丁**（`patches/auto-apply.cjs`，幂等、失败不阻断安装；`DSH_IM_BUBBLE_SKIP_PATCH=1` 可跳过）。连发合并补丁仍是手动一次性执行。
+`package.json` 的 `postinstall` 会在安装后运行 `patches/auto-apply.cjs`（幂等、失败不阻断安装）。它列出补丁作用并询问是否执行：**交互安装**可选两个都打 / 只打闸门 / 跳过；**非交互安装（CI、管道）默认什么都不打，不改动 dsh-im**，两项补丁都要明确选择后才执行（交互选 `1`/`2`，或设 `DSH_IM_BUBBLE_APPLY_PATCHES=1`，也可装完手动跑）。`DSH_IM_BUBBLE_SKIP_PATCH=1` 可连提示一起跳过。
 
 | 脚本 | 作用 | 幂等 |
 | --- | --- | --- |
@@ -81,7 +81,8 @@ dsh-im 只读 `effective`（缺省回落 `default`）。插件负责写 `detecte
 
 ```powershell
 dsh plugin --profile desktop add 'file:<插件源码目录>'
-# 装完会作为 postinstall 自动应用闸门补丁；需要连发合并时再手动跑一次：
+# 装完 postinstall 会询问是否打补丁；非交互安装默认不打，需明确选择。
+# 两项都打用 npm run patch:all；只补连发合并用：
 npm --prefix '%USERPROFILE%\.dsh\profiles\desktop' run patch:coalesce
 ```
 

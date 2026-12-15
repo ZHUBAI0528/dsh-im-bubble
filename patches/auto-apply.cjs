@@ -8,9 +8,9 @@
  * always non-fatal: idempotent, verified by a bundle marker, never breaks the
  * install, and never assumes a profile directory name.
  *
- * Non-interactive (no TTY): prints the same description plus the manual
- * commands and skips. Override with DSH_IM_BUBBLE_APPLY_PATCHES=1 (apply) or
- * =0 (skip). Force-skip everything with DSH_IM_BUBBLE_SKIP_PATCH=1.
+ * Non-interactive (no TTY): applies NOTHING to dsh-im by default — both
+ * patches wait for an explicit choice. Opt in with DSH_IM_BUBBLE_APPLY_PATCHES=1
+ * (apply both). Force-skip everything with DSH_IM_BUBBLE_SKIP_PATCH=1.
  */
 const { spawnSync } = require('node:child_process')
 const { existsSync, readFileSync, readdirSync, statSync } = require('node:fs')
@@ -181,9 +181,9 @@ async function main() {
   }
 
   if (!process.stdin.isTTY) {
-    log('当前安装是非交互环境，没有弹提示：按默认只打闸门补丁 group-scope。')
-    log('连发合并补丁不会自动打；想打就 npm run patch:coalesce，或设 DSH_IM_BUBBLE_APPLY_PATCHES=1 让两个都打。')
-    applyAndReport(['gate'], bundles)
+    log('当前是非交互安装：默认跳过全部 dsh-im 补丁，不改动 dsh-im。')
+    log('两项补丁都需用户明确选择后再执行：交互安装时选 1/2，或设 DSH_IM_BUBBLE_APPLY_PATCHES=1 让两个都打；也可装完手动执行。')
+    manualHint()
     return
   }
 

@@ -1,6 +1,6 @@
 {
   "name": "dsh-im-bubble",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "在 @xmanrui/dsh-im 之上做的子插件：把回复拆成多条气泡逐条发出去，像真人连发。不修改 dsh-im 本体。",
   "type": "module",
   "main": "index.js",
