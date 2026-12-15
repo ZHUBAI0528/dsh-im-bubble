@@ -24,6 +24,18 @@
       },
       "versions": [
         {
+          "version": "0.2.1",
+          "publishTimestamp": 1797345816,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/ZHUBAI0528/dsh-im-bubble",
+            "commit": "88452c48b5d14de658212bcacf74c4f242c1c194"
+          },
+          "engines": {
+            "node": ">=22.13.0"
+          }
+        },
+        {
           "version": "0.2.0",
           "publishTimestamp": 1797320980,
           "source": {
